@@ -32,7 +32,6 @@ if dark:
         "accent": "#38BDF8",
         "grad_start": "#6366F1",
         "grad_end": "#06B6D4",
-        # Graphviz colors
         "node_fill": "#1E293B",
         "node_stroke": "#94A3B8",
         "node_font": "#F8FAFC",
@@ -53,7 +52,6 @@ else:
         "accent": "#0284C7",
         "grad_start": "#4F46E5",
         "grad_end": "#0284C7",
-        # Graphviz colors
         "node_fill": "#FFFFFF",
         "node_stroke": "#334155",
         "node_font": "#0F172A",
@@ -83,7 +81,6 @@ st.markdown(
         padding-bottom: 3rem;
     }}
 
-    /* Gradient Header */
     .hero-title {{
         font-size: 2.2rem;
         font-weight: 700;
@@ -99,7 +96,6 @@ st.markdown(
         margin-bottom: 1.1rem;
     }}
 
-    /* Syntax Pill Banner */
     .syntax-box {{
         background-color: {palette["card_bg"]};
         border: 1px solid {palette["border"]};
@@ -118,7 +114,6 @@ st.markdown(
         font-weight: 600;
     }}
 
-    /* Text Inputs */
     .stTextInput input {{
         background-color: {palette["card_bg"]} !important;
         color: {palette["text"]} !important;
@@ -129,12 +124,10 @@ st.markdown(
         padding: 0.55rem 0.85rem !important;
     }}
 
-    /* Labels & Markdown text */
     label, .stMarkdown p, .stCaption {{
         color: {palette["text"]} !important;
     }}
 
-    /* Tabs */
     .stTabs [data-baseweb="tab"] {{
         color: {palette["subtext"]} !important;
         font-weight: 600;
@@ -143,7 +136,6 @@ st.markdown(
         color: {palette["accent"]} !important;
     }}
 
-    /* Graphviz Container Card */
     [data-testid="stGraphVizChart"] {{
         background-color: {palette["card_bg"]};
         border: 1px solid {palette["border"]};
@@ -153,7 +145,6 @@ st.markdown(
         box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
     }}
 
-    /* Make Streamlit's built-in fullscreen & close (X) buttons clearly visible */
     button[title="View fullscreen"],
     button[title="Exit fullscreen"],
     [data-testid="StyledFullScreenButton"] {{
@@ -166,20 +157,6 @@ st.markdown(
         z-index: 999999 !important;
     }}
 
-    /* Custom Full-Screen Overlay Modal */
-    .modal-overlay {{
-        position: fixed;
-        top: 0;
-        left: 0;
-        width: 100vw;
-        height: 100vh;
-        background-color: {palette["bg"]};
-        z-index: 99990;
-        padding: 20px 32px;
-        overflow: auto;
-    }}
-
-    /* Table Styling */
     [data-testid="stTable"] table {{
         background-color: {palette["card_bg"]} !important;
         color: {palette["text"]} !important;
@@ -238,7 +215,6 @@ def dot(edges, start, finals, active=None, scale=1.0):
 
 
 def render_diagram_with_zoom(edges, start, finals, key_prefix, active=None):
-    """Renders diagram with a clear 'Zoom In' / '✕ Close Zoom' button."""
     zoom_key = f"zoom_{key_prefix}"
     if zoom_key not in st.session_state:
         st.session_state[zoom_key] = False
@@ -248,7 +224,7 @@ def render_diagram_with_zoom(edges, start, finals, key_prefix, active=None):
         if st.session_state[zoom_key]:
             st.caption("🔍 **Expanded View** — Scroll horizontally/vertically or click **✕ Close Zoom** to return.")
         else:
-            st.caption("Tip: Click **🔍 Zoom Diagram** (or press `Esc` if using fullscreen) to inspect large graphs.")
+            st.caption("Tip: Click **🔍 Zoom Diagram** to enlarge the graph.")
     with c_btn:
         if st.session_state[zoom_key]:
             if st.button("✕ Close Zoom", key=f"close_{key_prefix}", type="primary", use_container_width=True):
@@ -326,3 +302,19 @@ with t1:
     render_diagram_with_zoom(edges, start, [accept], key_prefix="enfa")
 
 with t2:
+    render_diagram_with_zoom(dfa_edges(dfa), 0, dfa["finals"], key_prefix="dfa")
+    table(dfa)
+    for i, s in enumerate(dfa["sets"]):
+        st.write(f"`q{i}` = `{sorted(s) if s else '∅ (dead state)'}`")
+
+with t3:
+    st.write(f"States reduced from **{dfa['n']}** to **{mini['n']}**.")
+    render_diagram_with_zoom(dfa_edges(mini), mini["start"], mini["finals"], key_prefix="mini")
+    table(mini)
+    for i, m in enumerate(mini["members"]):
+        st.write(f"`q{i}` merges DFA states " + ", ".join(f"`q{q}`" for q in m))
+
+with t4:
+    text = st.text_input("Input string (leave empty to test ε)", max_chars=50).strip()
+    ok, path = run(mini, text)
+    step = st.slider("Step", 0, len(path), len(path)) if path else 0
