@@ -4,7 +4,6 @@ from itertools import count
 EPS = "ε"
 OPS = set("|+*?()")
 
-
 class Parser:
     """Recursive descent + Thompson's construction.
     Grammar: expr := term (('+'|'|') term)* ; term := factor* ; factor := base ('*'|'?')*
