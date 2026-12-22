@@ -5,16 +5,16 @@ from automata import build, run
 st.set_page_config(
     page_title="Regular Expression to Finite Automata",
     page_icon="⚙️",
-    layout="centered",
+    layout="wide",
 )
 
 # --- THEME STATE & TOGGLE (SUN / MOON) ---
 if "dark_mode" not in st.session_state:
     st.session_state.dark_mode = True
 
-col_title, col_toggle = st.columns([5, 1.3])
+col_title, col_toggle = st.columns([6, 1.2])
 with col_toggle:
-    st.write("")  # vertical alignment
+    st.write("")
     dark = st.toggle(
         "🌙 Night" if st.session_state.dark_mode else "☀️ Bright",
         value=st.session_state.dark_mode,
@@ -34,14 +34,14 @@ if dark:
         "grad_end": "#06B6D4",
         # Graphviz colors
         "node_fill": "#1E293B",
-        "node_stroke": "#64748B",
+        "node_stroke": "#94A3B8",
         "node_font": "#F8FAFC",
         "final_fill": "#0F766E",
         "final_stroke": "#2DD4BF",
         "active_fill": "#D97706",
         "active_stroke": "#FBBF24",
-        "edge_color": "#94A3B8",
-        "edge_font": "#E2E8F0",
+        "edge_color": "#CBD5E1",
+        "edge_font": "#F8FAFC",
     }
 else:
     palette = {
@@ -55,14 +55,14 @@ else:
         "grad_end": "#0284C7",
         # Graphviz colors
         "node_fill": "#FFFFFF",
-        "node_stroke": "#475569",
+        "node_stroke": "#334155",
         "node_font": "#0F172A",
         "final_fill": "#CCFBF1",
         "final_stroke": "#0D9488",
         "active_fill": "#FDE68A",
         "active_stroke": "#D97706",
-        "edge_color": "#475569",
-        "edge_font": "#1E293B",
+        "edge_color": "#334155",
+        "edge_font": "#0F172A",
     }
 
 # --- INJECT AESTHETIC CSS ---
@@ -77,9 +77,15 @@ st.markdown(
         font-family: 'Inter', sans-serif;
     }}
 
+    .block-container {{
+        max-width: 1150px;
+        padding-top: 2rem;
+        padding-bottom: 3rem;
+    }}
+
     /* Gradient Header */
     .hero-title {{
-        font-size: 2.1rem;
+        font-size: 2.2rem;
         font-weight: 700;
         background: linear-gradient(90deg, {palette["grad_start"]}, {palette["grad_end"]});
         -webkit-background-clip: text;
@@ -89,7 +95,7 @@ st.markdown(
 
     .hero-sub {{
         color: {palette["subtext"]};
-        font-size: 0.92rem;
+        font-size: 0.95rem;
         margin-bottom: 1.1rem;
     }}
 
@@ -98,11 +104,11 @@ st.markdown(
         background-color: {palette["card_bg"]};
         border: 1px solid {palette["border"]};
         border-radius: 12px;
-        padding: 11px 15px;
-        font-size: 0.88rem;
+        padding: 12px 16px;
+        font-size: 0.9rem;
         color: {palette["text"]};
         margin-bottom: 1rem;
-        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
     }}
 
     .syntax-box code {{
@@ -119,7 +125,8 @@ st.markdown(
         border: 1px solid {palette["border"]} !important;
         border-radius: 10px !important;
         font-family: 'JetBrains Mono', monospace !important;
-        font-size: 1rem !important;
+        font-size: 1.05rem !important;
+        padding: 0.55rem 0.85rem !important;
     }}
 
     /* Labels & Markdown text */
@@ -127,13 +134,36 @@ st.markdown(
         color: {palette["text"]} !important;
     }}
 
-    /* Graphviz Container Card */
+    /* Tabs */
+    .stTabs [data-baseweb="tab"] {{
+        color: {palette["subtext"]} !important;
+        font-weight: 600;
+    }}
+    .stTabs [aria-selected="true"] {{
+        color: {palette["accent"]} !important;
+    }}
+
+    /* Graphviz Container Card with smooth horizontal scroll for large e-NFAs */
     [data-testid="stGraphVizChart"] {{
         background-color: {palette["card_bg"]};
         border: 1px solid {palette["border"]};
         border-radius: 12px;
-        padding: 12px;
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+        padding: 16px;
+        overflow-x: auto;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+    }}
+
+    /* Table Styling */
+    [data-testid="stTable"] table {{
+        background-color: {palette["card_bg"]} !important;
+        color: {palette["text"]} !important;
+        border-radius: 10px;
+        overflow: hidden;
+    }}
+    [data-testid="stTable"] th, [data-testid="stTable"] td {{
+        color: {palette["text"]} !important;
+        border-color: {palette["border"]} !important;
+        font-family: 'JetBrains Mono', monospace;
     }}
     </style>
     """,
@@ -147,31 +177,31 @@ def dot(edges, start, finals, active=None):
         labels.setdefault((a, b), []).append(s)
 
     out = [
-        'digraph{rankdir=LR; bgcolor="transparent"; pad="0.2"; nodesep="0.45"; ranksep="0.55";',
-        f'node[shape=circle style=filled fontname="Inter" fontsize=12 '
+        'digraph{rankdir=LR; bgcolor="transparent"; pad="0.25"; nodesep="0.5"; ranksep="0.65";',
+        f'node[shape=circle style=filled fontname="Inter" fontsize=14 width=0.55 fixedsize=true '
         f'fillcolor="{palette["node_fill"]}" color="{palette["node_stroke"]}" '
-        f'fontcolor="{palette["node_font"]}" penwidth=1.6];',
-        f'edge[fontname="JetBrains Mono" fontsize=11 color="{palette["edge_color"]}" '
-        f'fontcolor="{palette["edge_font"]}" arrowsize=0.75];',
-        f'start[shape=point width=0.12 color="{palette["accent"]}"];',
-        f'start->{start}[color="{palette["accent"]}" penwidth=1.8];',
+        f'fontcolor="{palette["node_font"]}" penwidth=1.8];',
+        f'edge[fontname="JetBrains Mono" fontsize=13 color="{palette["edge_color"]}" '
+        f'fontcolor="{palette["edge_font"]}" penwidth=1.4 arrowsize=0.8];',
+        f'start[shape=point width=0.14 color="{palette["accent"]}"];',
+        f'start->{start}[color="{palette["accent"]}" penwidth=2.0];',
     ]
 
     for q in finals:
         out.append(
             f'{q}[shape=doublecircle fillcolor="{palette["final_fill"]}" '
-            f'color="{palette["final_stroke"]}" penwidth=2.0];'
+            f'color="{palette["final_stroke"]}" penwidth=2.2];'
         )
 
     if active is not None:
         out.append(
             f'{active}[style=filled fillcolor="{palette["active_fill"]}" '
-            f'color="{palette["active_stroke"]}" penwidth=2.4];'
+            f'color="{palette["active_stroke"]}" penwidth=2.5];'
         )
 
     for (a, b), syms in labels.items():
         text = ", ".join(syms).replace("\\", "\\\\").replace('"', '\\"')
-        out.append(f'{a}->{b}[label="{text}"];')
+        out.append(f'{a}->{b}[label=" {text} "];')
 
     return "".join(out) + "}"
 
@@ -236,17 +266,17 @@ except ValueError as err:
 t1, t2, t3, t4 = st.tabs(["ε-NFA", "DFA", "Minimal DFA", "Test a string"])
 
 with t1:
-    st.graphviz_chart(dot(edges, start, [accept]), use_container_width=True)
+    st.graphviz_chart(dot(edges, start, [accept]), use_container_width=False)
 
 with t2:
-    st.graphviz_chart(dot(dfa_edges(dfa), 0, dfa["finals"]), use_container_width=True)
+    st.graphviz_chart(dot(dfa_edges(dfa), 0, dfa["finals"]), use_container_width=False)
     table(dfa)
     for i, s in enumerate(dfa["sets"]):
         st.write(f"`q{i}` = `{sorted(s) if s else '∅ (dead state)'}`")
 
 with t3:
     st.write(f"States reduced from **{dfa['n']}** to **{mini['n']}**.")
-    st.graphviz_chart(dot(dfa_edges(mini), mini["start"], mini["finals"]), use_container_width=True)
+    st.graphviz_chart(dot(dfa_edges(mini), mini["start"], mini["finals"]), use_container_width=False)
     table(mini)
     for i, m in enumerate(mini["members"]):
         st.write(f"`q{i}` merges DFA states " + ", ".join(f"`q{q}`" for q in m))
@@ -256,12 +286,11 @@ with t4:
     ok, path = run(mini, text)
     step = st.slider("Step", 0, len(path), len(path)) if path else 0
     here = mini["start"] if step == 0 else path[step - 1][2]
-    st.graphviz_chart(dot(dfa_edges(mini), mini["start"], mini["finals"], here), use_container_width=True)
+    st.graphviz_chart(dot(dfa_edges(mini), mini["start"], mini["finals"], here), use_container_width=False)
 
     for a, c, b in path[:step]:
         st.write(f"δ(q{a}, {c}) = " + (f"q{b}" if b is not None else "not in alphabet"))
 
-    # Fixed clean if/else (prevents Streamlit Magic documentation leak)
     if step == len(path):
         if ok:
             st.success("Accepted")
