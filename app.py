@@ -67,12 +67,10 @@ else:
 st.markdown(
     f"""
     <style>
-    @import url('https://googleapis.com');
-
     .stApp {{
         background-color: {palette["bg"]};
         color: {palette["text"]};
-        font-family: 'Inter', sans-serif;
+        font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
     }}
 
     .block-container {{
@@ -278,15 +276,21 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-# --- INPUT ---
-regex = st.text_input(
-    "Enter a regular expression",
-    max_chars=40,
-    placeholder="for example ((a+b)(a+b))*",
-)
+# --- INPUT FORM (WORKS ON BOTH ENTER AND CLICK) ---
+with st.form("regex_form", clear_on_submit=False):
+    in_col, btn_col = st.columns([5.5, 1.3])
+    with in_col:
+        regex = st.text_input(
+            "Enter a regular expression",
+            max_chars=40,
+            placeholder="for example ((a+b)(a+b))*",
+            label_visibility="collapsed",
+        )
+    with btn_col:
+        submitted = st.form_submit_button("Generate 🚀", type="primary", use_container_width=True)
 
 if not regex.strip():
-    st.info("Type an expression and press Enter.")
+    st.info("Type an expression and press **Enter** or click **Generate 🚀**.")
     st.stop()
 
 try:
@@ -312,9 +316,3 @@ with t3:
     render_diagram_with_zoom(dfa_edges(mini), mini["start"], mini["finals"], key_prefix="mini")
     table(mini)
     for i, m in enumerate(mini["members"]):
-        st.write(f"`q{i}` merges DFA states " + ", ".join(f"`q{q}`" for q in m))
-
-with t4:
-    text = st.text_input("Input string (leave empty to test ε)", max_chars=50).strip()
-    ok, path = run(mini, text)
-    step = st.slider("Step", 0, len(path), len(path)) if path else 0
