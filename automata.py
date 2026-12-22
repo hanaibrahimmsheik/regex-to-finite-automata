@@ -1,20 +1,33 @@
 """Regular expression -> e-NFA -> DFA -> minimal DFA (TOC, BCS503)."""
+
 from itertools import count
 
 EPS = "ε"
 OPS = set("|+*?()")
 
+
 class Parser:
-    """Recursive descent + Thompson's construction.
-    Grammar: expr := term (('+'|'|') term)* ; term := factor* ; factor := base ('*'|'?')*
+    """Recursive descent parser using Thompson's construction.
+
+    Grammar:
+        expr   := term (('+' | '|') term)*
+        term   := factor*
+        factor := base ('*' | '?')*
+        base   := '(' expr ')' | symbol
     """
 
-    def __init__(self, regex):
-        # '+' and '|' are union; '.' is optional concatenation
-        self.s = regex.replace(" ", "").replace(".", "").replace("^*", "*").replace("∪", "+")
+    def __init__(self, regex: str):
+        # '+' and '|' act as union; '.' is optional concatenation
+        self.s = (
+            regex.replace(" ", "")
+            .replace(".", "")
+            .replace("^*", "*")
+            .replace("∪", "+")
+            .replace("ϵ", EPS)
+        )
         self.i = 0
         self.ids = count()
-        self.edges = []  # (from, symbol, to)
+        self.edges = []  # list of (from_state, symbol, to_state)
 
     def peek(self):
         return self.s[self.i] if self.i < len(self.s) else None
@@ -22,7 +35,7 @@ class Parser:
     def pair(self):
         return next(self.ids), next(self.ids)
 
-    def link(self, a, b, sym=EPS):
+    def link(self, a: int, b: int, sym: str = EPS):
         self.edges.append((a, sym, b))
 
     def parse(self):
@@ -65,9 +78,9 @@ class Parser:
             s, e = self.pair()
             self.link(s, a)
             self.link(b, e)
-            self.link(s, e)   # skip (both * and ?)
+            self.link(s, e)  # skip (both * and ?)
             if op == "*":
-                self.link(b, a)   # repeat
+                self.link(b, a)  # repeat
             a, b = s, e
         return a, b
 
@@ -89,6 +102,7 @@ class Parser:
 
 
 def closure(states, edges):
+    """Compute the epsilon-closure of a set of NFA states."""
     seen, stack = set(states), list(states)
     while stack:
         q = stack.pop()
@@ -99,44 +113,59 @@ def closure(states, edges):
     return frozenset(seen)
 
 
-def to_dfa(start, accept, edges):
-    """Subset construction. The empty set becomes the dead state."""
+def to_dfa(start: int, accept: int, edges: list):
+    """Subset construction from e-NFA to complete DFA (empty set = dead state)."""
     alphabet = sorted({s for _, s, _ in edges if s != EPS})
     sets = [closure([start], edges)]
     delta = {}
-    for i, cur in enumerate(sets):  # list grows while we loop
+
+    for i, cur in enumerate(sets):  # sets grows dynamically as new subsets are found
         for c in alphabet:
             nxt = closure([b for a, s, b in edges if s == c and a in cur], edges)
             if nxt not in sets:
                 sets.append(nxt)
             delta[i, c] = sets.index(nxt)
+
     finals = {i for i, s in enumerate(sets) if accept in s}
-    return dict(alphabet=alphabet, n=len(sets), start=0, finals=finals,
-                delta=delta, sets=sets)
+    return {
+        "alphabet": alphabet,
+        "n": len(sets),
+        "start": 0,
+        "finals": finals,
+        "delta": delta,
+        "sets": sets,
+    }
 
 
-def minimize(d):
-    """Partition refinement: split groups until no two states in a group differ."""
+def minimize(d: dict):
+    """Partition refinement to produce the Minimal DFA."""
     group = [int(q in d["finals"]) for q in range(d["n"])]
+
     while True:
-        sigs = [(group[q], *(group[d["delta"][q, c]] for c in d["alphabet"]))
-                for q in range(d["n"])]
+        sigs = [
+            (group[q], *(group[d["delta"][q, c]] for c in d["alphabet"]))
+            for q in range(d["n"])
+        ]
         order = list(dict.fromkeys(sigs))
         new = [order.index(s) for s in sigs]
-        done = len(set(new)) == len(set(group))
-        group = new
-        if done:
+        if len(set(new)) == len(set(group)):
+            group = new
             break
-    return dict(
-        alphabet=d["alphabet"], n=len(set(group)), start=group[d["start"]],
-        finals={group[q] for q in d["finals"]},
-        delta={(group[q], c): group[t] for (q, c), t in d["delta"].items()},
-        members=[[q for q in range(d["n"]) if group[q] == g]
-                 for g in range(len(set(group)))])
+        group = new
+
+    num_groups = len(set(group))
+    return {
+        "alphabet": d["alphabet"],
+        "n": num_groups,
+        "start": group[d["start"]],
+        "finals": {group[q] for q in d["finals"]},
+        "delta": {(group[q], c): group[t] for (q, c), t in d["delta"].items()},
+        "members": [[q for q in range(d["n"]) if group[q] == g] for g in range(num_groups)],
+    }
 
 
-def run(d, text):
-    """Returns (accepted, list of (from, symbol, to))."""
+def run(d: dict, text: str):
+    """Simulate a DFA on an input string. Returns (accepted, transition_path)."""
     q, path = d["start"], []
     for c in text:
         if c not in d["alphabet"]:
@@ -147,8 +176,23 @@ def run(d, text):
     return q in d["finals"], path
 
 
-def build(regex):
+def build(regex: str):
+    """Build e-NFA, DFA, and Minimal DFA from a regular expression string."""
     p = Parser(regex)
     start, accept = p.parse()
     dfa = to_dfa(start, accept, p.edges)
     return (start, accept, p.edges), dfa, minimize(dfa)
+
+
+if __name__ == "__main__":
+    expr = input("Enter regular expression [default: ((a+b)(a+b))*]: ").strip() or "((a+b)(a+b))*"
+    (enfa_start, enfa_accept, enfa_edges), dfa, min_dfa = build(expr)
+
+    print(f"\ne-NFA: start={enfa_start}, accept={enfa_accept}, transitions={len(enfa_edges)}")
+    print(f"DFA:   states={dfa['n']}, start={dfa['start']}, finals={dfa['finals']}")
+    print(f"Min DFA: states={min_dfa['n']}, start={min_dfa['start']}, finals={min_dfa['finals']}")
+    print("Min DFA Transitions:", min_dfa["delta"])
+
+    for test_str in ["", "a", "ab", "aba", "abba"]:
+        accepted, _ = run(min_dfa, test_str)
+        print(f"Test {test_str!r:6} -> {'ACCEPT' if accepted else 'REJECT'}")
