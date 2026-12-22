@@ -3,36 +3,19 @@ from automata import build, run
 
 st.set_page_config(page_title="RE to Finite Automata", page_icon="⚙️", layout="wide")
 
-dark = st.toggle("🌙 Night mode", value=True)
-bg, card, text, line, accent, final, active = (
-    ("#0F172A", "#1E293B", "#F8FAFC", "#94A3B8", "#38BDF8", "#0F766E", "#B45309")
-    if dark else
-    ("#F8FAFC", "#FFFFFF", "#0F172A", "#475569", "#0369A1", "#CCFBF1", "#FDE68A"))
-
-st.markdown(f"""<style>
-.stApp, header {{background:{bg} !important;}}
-.stApp h1, .stApp label, .stApp p, .stApp button[data-baseweb="tab"] p {{color:{text} !important;}}
-h1 {{color:{accent} !important;}}
-.stTextInput input {{background:{card} !important; color:{text} !important;}}
-.stApp button[kind*="FormSubmit"], .stApp button[kind*="FormSubmit"] p {{background:{accent}; color:{bg} !important;}}
-[data-testid="stGraphVizChart"] {{background:{card}; border-radius:12px; padding:12px; overflow:auto;}}
-table, th, td {{color:{text} !important; background:{card};}}
-</style>""", unsafe_allow_html=True)
-
-
 def dot(edges, start, finals, size, active_state=None):
     labels = {}
     for a, s, b in edges:
         labels.setdefault((a, b), []).append(s)
     fs = int(14 * size)
-    out = [f'digraph{{rankdir=LR; bgcolor="transparent";',
-           f'node[shape=circle style=filled fillcolor="{card}" color="{line}" '
-           f'fontcolor="{text}" fontsize={fs} width={0.6 * size}];',
-           f'edge[color="{line}" fontcolor="{text}" fontsize={fs}];',
-           f'start[shape=point color="{accent}"]; start->{start};']
-    out += [f'{q}[shape=doublecircle fillcolor="{final}"];' for q in finals]
+    out = ['digraph{rankdir=LR; bgcolor="white"; pad=0.3;',
+           f'node[shape=circle style=filled fillcolor="#EDE9FE" color="#6D28D9" '
+           f'fontcolor="#1E1B4B" fontsize={fs} width={0.6 * size}];',
+           f'edge[color="#475569" fontcolor="#0F172A" fontsize={fs}];',
+           f'start[shape=point color="#6D28D9"]; start->{start};']
+    out += [f'{q}[shape=doublecircle fillcolor="#BBF7D0" color="#15803D"];' for q in finals]
     if active_state is not None:
-        out.append(f'{active_state}[fillcolor="{active}" penwidth=3];')
+        out.append(f'{active_state}[fillcolor="#FDE047" penwidth=3];')
     for (a, b), syms in labels.items():
         label = ", ".join(syms).replace("\\", "\\\\").replace('"', '\\"')
         out.append(f'{a}->{b}[label="{label}"];')
@@ -64,10 +47,9 @@ st.write("+ or | means union, * zero or more, ? optional, ( ) grouping.")
 with st.form("regex_form"):
     regex = st.text_input("Enter a regular expression", max_chars=40,
                           placeholder="for example ((a+b)(a+b))*")
-    st.form_submit_button("Generate 🚀")
+    st.form_submit_button("Generate 🚀", type="primary")
 
 if not regex.strip():
-    st.info("Type an expression and press Enter or click Generate.")
     st.stop()
 
 try:
