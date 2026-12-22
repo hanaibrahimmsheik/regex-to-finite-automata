@@ -143,7 +143,7 @@ st.markdown(
         color: {palette["accent"]} !important;
     }}
 
-    /* Graphviz Container Card with smooth horizontal scroll for large e-NFAs */
+    /* Graphviz Container Card */
     [data-testid="stGraphVizChart"] {{
         background-color: {palette["card_bg"]};
         border: 1px solid {palette["border"]};
@@ -151,6 +151,32 @@ st.markdown(
         padding: 16px;
         overflow-x: auto;
         box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+    }}
+
+    /* Make Streamlit's built-in fullscreen & close (X) buttons clearly visible */
+    button[title="View fullscreen"],
+    button[title="Exit fullscreen"],
+    [data-testid="StyledFullScreenButton"] {{
+        background-color: {palette["card_bg"]} !important;
+        color: {palette["accent"]} !important;
+        border: 1.5px solid {palette["accent"]} !important;
+        border-radius: 8px !important;
+        opacity: 1 !important;
+        visibility: visible !important;
+        z-index: 999999 !important;
+    }}
+
+    /* Custom Full-Screen Overlay Modal */
+    .modal-overlay {{
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100vw;
+        height: 100vh;
+        background-color: {palette["bg"]};
+        z-index: 99990;
+        padding: 20px 32px;
+        overflow: auto;
     }}
 
     /* Table Styling */
@@ -171,17 +197,22 @@ st.markdown(
 )
 
 
-def dot(edges, start, finals, active=None):
+def dot(edges, start, finals, active=None, scale=1.0):
     labels = {}
     for a, s, b in edges:
         labels.setdefault((a, b), []).append(s)
 
+    node_w = round(0.55 * scale, 2)
+    node_fs = int(14 * scale)
+    edge_fs = int(13 * scale)
+
     out = [
-        'digraph{rankdir=LR; bgcolor="transparent"; pad="0.25"; nodesep="0.5"; ranksep="0.65";',
-        f'node[shape=circle style=filled fontname="Inter" fontsize=14 width=0.55 fixedsize=true '
+        f'digraph{{rankdir=LR; bgcolor="transparent"; pad="0.25"; '
+        f'nodesep="{round(0.5 * scale, 2)}"; ranksep="{round(0.65 * scale, 2)}";',
+        f'node[shape=circle style=filled fontname="Inter" fontsize={node_fs} width={node_w} fixedsize=true '
         f'fillcolor="{palette["node_fill"]}" color="{palette["node_stroke"]}" '
         f'fontcolor="{palette["node_font"]}" penwidth=1.8];',
-        f'edge[fontname="JetBrains Mono" fontsize=13 color="{palette["edge_color"]}" '
+        f'edge[fontname="JetBrains Mono" fontsize={edge_fs} color="{palette["edge_color"]}" '
         f'fontcolor="{palette["edge_font"]}" penwidth=1.4 arrowsize=0.8];',
         f'start[shape=point width=0.14 color="{palette["accent"]}"];',
         f'start->{start}[color="{palette["accent"]}" penwidth=2.0];',
@@ -204,6 +235,32 @@ def dot(edges, start, finals, active=None):
         out.append(f'{a}->{b}[label=" {text} "];')
 
     return "".join(out) + "}"
+
+
+def render_diagram_with_zoom(edges, start, finals, key_prefix, active=None):
+    """Renders diagram with a clear 'Zoom In' / '✕ Close Zoom' button."""
+    zoom_key = f"zoom_{key_prefix}"
+    if zoom_key not in st.session_state:
+        st.session_state[zoom_key] = False
+
+    c_info, c_btn = st.columns([5, 1.5])
+    with c_info:
+        if st.session_state[zoom_key]:
+            st.caption("🔍 **Expanded View** — Scroll horizontally/vertically or click **✕ Close Zoom** to return.")
+        else:
+            st.caption("Tip: Click **🔍 Zoom Diagram** (or press `Esc` if using fullscreen) to inspect large graphs.")
+    with c_btn:
+        if st.session_state[zoom_key]:
+            if st.button("✕ Close Zoom", key=f"close_{key_prefix}", type="primary", use_container_width=True):
+                st.session_state[zoom_key] = False
+                st.rerun()
+        else:
+            if st.button("🔍 Zoom Diagram", key=f"open_{key_prefix}", use_container_width=True):
+                st.session_state[zoom_key] = True
+                st.rerun()
+
+    scale = 1.45 if st.session_state[zoom_key] else 1.0
+    st.graphviz_chart(dot(edges, start, finals, active=active, scale=scale), use_container_width=False)
 
 
 def dfa_edges(d):
@@ -266,33 +323,6 @@ except ValueError as err:
 t1, t2, t3, t4 = st.tabs(["ε-NFA", "DFA", "Minimal DFA", "Test a string"])
 
 with t1:
-    st.graphviz_chart(dot(edges, start, [accept]), use_container_width=False)
+    render_diagram_with_zoom(edges, start, [accept], key_prefix="enfa")
 
 with t2:
-    st.graphviz_chart(dot(dfa_edges(dfa), 0, dfa["finals"]), use_container_width=False)
-    table(dfa)
-    for i, s in enumerate(dfa["sets"]):
-        st.write(f"`q{i}` = `{sorted(s) if s else '∅ (dead state)'}`")
-
-with t3:
-    st.write(f"States reduced from **{dfa['n']}** to **{mini['n']}**.")
-    st.graphviz_chart(dot(dfa_edges(mini), mini["start"], mini["finals"]), use_container_width=False)
-    table(mini)
-    for i, m in enumerate(mini["members"]):
-        st.write(f"`q{i}` merges DFA states " + ", ".join(f"`q{q}`" for q in m))
-
-with t4:
-    text = st.text_input("Input string (leave empty to test ε)", max_chars=50).strip()
-    ok, path = run(mini, text)
-    step = st.slider("Step", 0, len(path), len(path)) if path else 0
-    here = mini["start"] if step == 0 else path[step - 1][2]
-    st.graphviz_chart(dot(dfa_edges(mini), mini["start"], mini["finals"], here), use_container_width=False)
-
-    for a, c, b in path[:step]:
-        st.write(f"δ(q{a}, {c}) = " + (f"q{b}" if b is not None else "not in alphabet"))
-
-    if step == len(path):
-        if ok:
-            st.success("Accepted")
-        else:
-            st.error("Rejected")
