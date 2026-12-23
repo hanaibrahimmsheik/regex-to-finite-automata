@@ -1,0 +1,63 @@
+<div style="font-family:system-ui;color:#e2e8f0;background:#111827;border:1px solid #334155;border-radius:14px;padding:8px">
+<div id="bar" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:13px">
+<button id="play">▶ Play</button><button id="next">Next</button><button id="mode">2D</button>
+<button id="in">＋</button><button id="out">－</button><button id="reset">Reset</button>
+<label>Speed <input id="speed" type="range" min="1" max="6" value="2" style="width:80px"></label><span id="info"></span></div>
+<canvas id="c" style="width:100%;height:440px;touch-action:none;cursor:grab"></canvas>
+<div style="font-size:12px">🟣 state &nbsp;🔵 start &nbsp;🟢 final (double ring) &nbsp;🔴 dead &nbsp;🟡 active</div></div>
+<style>button{background:#6d28d9;color:#fff;border:0;border-radius:8px;padding:6px 10px;cursor:pointer}</style>
+<script>
+const D=__DATA__,$=i=>document.getElementById(i),c=$("c"),g=c.getContext("2d");
+const lab={};D.edges.forEach(([a,s,b])=>{(lab[a+">"+b]??={a,b,s:[]}).s.push(s)});
+const E=Object.values(lab),depth={[D.start]:0},q=[D.start];
+for(const u of q)for(const e of E)if(e.a==u&&!(e.b in depth)){depth[e.b]=depth[u]+1;q.push(e.b)}
+const L={};q.forEach(n=>(L[depth[n]]??=[]).push(n));
+const layers=Object.keys(L).length,P={};
+q.forEach(n=>{const d=depth[n],r=L[d],i=r.indexOf(n),t=i/r.length*6.283+d*.9,R=r.length>1?100:45;
+P[n]={x:(d-(layers-1)/2)*130,y3:R*Math.sin(t),z3:R*Math.cos(t),y2:(i-(r.length-1)/2)*100+(d%2?35:-15)}});
+const path=D.path,total=path?path.length:E.length;
+E.sort((a,b)=>depth[a.a]-depth[b.a]);
+let flat=false,rx=-.25,ry=.45,zoom=1,step=total,play=!!path,last=0,drag;
+if(path)step=0;
+function proj(n){const p=P[n],y=flat?p.y2:p.y3,z=flat?0:p.z3,a=flat?0:ry,b=flat?0:rx;
+const x=p.x*Math.cos(a)+z*Math.sin(a),z1=-p.x*Math.sin(a)+z*Math.cos(a);
+const y1=y*Math.cos(b)-z1*Math.sin(b),z2=y*Math.sin(b)+z1*Math.cos(b),k=900/(900+z2);
+const fit=Math.min(1.2,(c.clientWidth-80)/(layers*130))*zoom*k;
+return{x:c.clientWidth/2+x*fit,y:220+y1*fit,r:Math.max(9,20*fit),z:z2}}
+function arrow(x,y,a,col){g.fillStyle=col;g.beginPath();g.moveTo(x,y);
+for(const d of[-.4,.4])g.lineTo(x-11*Math.cos(a+d),y-11*Math.sin(a+d));g.fill()}
+function text(t,x,y,col){g.font="bold 13px monospace";g.textAlign="center";g.textBaseline="middle";
+g.lineWidth=4;g.strokeStyle="#111827";g.strokeText(t,x,y);g.fillStyle=col;g.fillText(t,x,y)}
+function draw(){const d=devicePixelRatio||1,w=c.clientWidth;c.width=w*d;c.height=440*d;g.setTransform(d,0,0,d,0,0);
+const cur=path?(step?path[step-1]:null):null;
+const active=path?(cur?cur[2]:D.start):(step<total&&step?E[step-1].b:null);
+const shown=path?E:E.slice(0,step),seen=new Set([D.start]);shown.forEach(e=>{seen.add(e.a);seen.add(e.b)});
+for(const e of shown){const A=proj(e.a),B=proj(e.b),hot=cur?cur[0]==e.a&&cur[2]==e.b:!path&&step<total&&e==E[step-1];
+const col=hot?"#fde047":"#64748b";g.strokeStyle=col;g.lineWidth=hot?3.5:1.6;g.beginPath();
+if(e.a==e.b){g.arc(A.x,A.y-A.r*1.6,A.r,2.2,7.2);g.stroke();arrow(A.x+A.r*.55,A.y-A.r*.85,2.1,col);
+text(e.s.join(","),A.x,A.y-A.r*3,"#67e8f9");continue}
+const dx=B.x-A.x,dy=B.y-A.y,l=Math.hypot(dx,dy)||1,bend=lab[e.b+">"+e.a]?34:12;
+const mx=(A.x+B.x)/2-dy/l*bend,my=(A.y+B.y)/2+dx/l*bend,a=Math.atan2(B.y-my,B.x-mx);
+const ex=B.x-B.r*Math.cos(a),ey=B.y-B.r*Math.sin(a);
+g.moveTo(A.x,A.y);g.quadraticCurveTo(mx,my,ex,ey);g.stroke();arrow(ex,ey,a,col);
+text(e.s.join(","),(A.x+2*mx+B.x)/4,(A.y+2*my+B.y)/4,"#67e8f9")}
+for(const n of q.filter(n=>seen.has(n)).sort((a,b)=>proj(b).z-proj(a).z)){const p=proj(n),fin=D.finals.includes(n);
+g.fillStyle=n==active?"#ca8a04":fin?"#15803d":D.dead.includes(n)?"#b91c1c":n==D.start?"#0891b2":"#6d28d9";
+g.strokeStyle="#e2e8f0";g.lineWidth=1.5;g.beginPath();g.arc(p.x,p.y,p.r,0,7);g.fill();g.stroke();
+if(fin){g.beginPath();g.arc(p.x,p.y,p.r-4,0,7);g.stroke()}
+if(n==D.start){g.beginPath();g.moveTo(p.x-p.r-24,p.y);g.lineTo(p.x-p.r,p.y);g.stroke();arrow(p.x-p.r,p.y,0,"#e2e8f0")}
+text("q"+n,p.x,p.y,"#fff")}
+$("info").textContent=(path?"Symbol ":"Edge ")+step+" / "+total+(cur?"  read '"+cur[1]+"'":"");
+$("play").textContent=play?"⏸ Pause":"▶ Play"}
+function advance(){step=step>=total?0:step+1}
+function tick(t){if(play&&t-last>1800/$("speed").value){last=t;if(step<total)step++;else play=false;draw()}requestAnimationFrame(tick)}
+$("play").onclick=()=>{if(!play&&step>=total)step=0;play=!play;draw()};
+$("next").onclick=()=>{play=false;advance();draw()};
+$("mode").onclick=()=>{flat=!flat;$("mode").textContent=flat?"3D":"2D";draw()};
+$("in").onclick=()=>{zoom*=1.2;draw()};$("out").onclick=()=>{zoom/=1.2;draw()};
+$("reset").onclick=()=>{rx=-.25;ry=.45;zoom=1;step=total;play=false;draw()};
+c.onpointerdown=e=>{drag=[e.clientX,e.clientY];c.setPointerCapture(e.pointerId)};
+c.onpointerup=()=>drag=null;
+c.onpointermove=e=>{if(!drag||flat)return;ry+=(e.clientX-drag[0])/150;rx+=(e.clientY-drag[1])/150;drag=[e.clientX,e.clientY];draw()};
+new ResizeObserver(draw).observe(c);requestAnimationFrame(tick);
+</script>
