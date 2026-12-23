@@ -7,7 +7,7 @@ import streamlit.components.v1 as components
 
 from automata import build, run
 
-st.set_page_config(page_title="RE to Finite Automata", page_icon="⚙️", layout="wide")
+st.set_page_config(page_title="REGEX2AUTOMATA", page_icon="⚙️", layout="wide")
 TEMPLATE = Path(__file__).with_name("graph.html").read_text(encoding="utf-8")
 
 st.markdown("""<style>
@@ -61,7 +61,7 @@ def cards(pairs):
     st.markdown(f"<div class='cards'>{body}</div>", unsafe_allow_html=True)
 
 
-st.title("⚙️ Regular Expression to Finite Automata")
+st.title("⚙️ REGEX2AUTOMATA")
 st.markdown("`+` or `|` union · `*` zero or more · `?` optional · `( )` grouping")
 
 with st.form("regex_form"):
