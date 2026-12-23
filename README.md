@@ -1,4 +1,4 @@
-# ⚙️ Regular Expression to Finite Automata
+# ⚙️ REGEX2AUTOMATA
 
 An interactive web app that turns a regular expression into an ε-NFA, a DFA and a minimal DFA, then lets you test strings step by step.
 
